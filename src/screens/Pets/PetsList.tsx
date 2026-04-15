@@ -1,72 +1,101 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../hooks/useTheme';
-import { Spacing, Layout, FontSize, FontWeight } from '../../constants';
+import { Spacing, Layout, FontSize, FontWeight, Shadow, BorderRadius } from '../../constants';
+import { PetAvatar } from '../../components/common/PetAvatar';
+import { usePetsStore } from '../../store';
+import { formatAge, speciesLabel } from '../../utils/pet';
+import type { Pet } from '../../types/models';
 import type { PetsScreenProps } from '../../types/navigation';
-
-const SPECIES_ICONS = {
-  dog: 'logo-octocat' as const,
-  cat: 'logo-octocat' as const,
-  bird: 'color-filter-outline' as const,
-  rabbit: 'ellipse-outline' as const,
-  default: 'paw-outline' as const,
-};
 
 export function PetsList({ navigation }: PetsScreenProps<'PetsList'>) {
   const { colors } = useTheme();
+  const pets = usePetsStore((s) => s.pets);
+
+  const renderCard = ({ item }: { item: Pet }) => (
+    <TouchableOpacity
+      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, Shadow.sm]}
+      activeOpacity={0.7}
+      onPress={() => navigation.navigate('PetDetail', { petId: item.id })}
+    >
+      <PetAvatar uri={item.photoUri} species={item.species} size={56} />
+      <View style={styles.cardInfo}>
+        <Text style={[styles.cardName, { color: colors.textPrimary }]}>{item.name}</Text>
+        <Text style={[styles.cardBreed, { color: colors.textSecondary }]}>
+          {item.breed ?? speciesLabel(item.species)}
+        </Text>
+        <Text style={[styles.cardAge, { color: colors.textTertiary }]}>
+          {formatAge(item.dateOfBirth)}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.textDisabled} />
+    </TouchableOpacity>
+  );
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.divider }]}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>My Pets</Text>
-        <TouchableOpacity
-          style={[styles.addBtn, { backgroundColor: colors.primary }]}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="add" size={22} color="#fff" />
-        </TouchableOpacity>
+        {pets.length > 0 && (
+          <TouchableOpacity
+            style={[styles.headerAddBtn, { backgroundColor: colors.primary }]}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('PetAdd')}
+          >
+            <Ionicons name="add" size={22} color="#fff" />
+          </TouchableOpacity>
+        )}
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Hero card */}
-        <View style={[styles.heroCard, { backgroundColor: colors.primaryContainer, borderColor: colors.border }]}>
-          <Ionicons name="paw" size={48} color={colors.primary} />
-          <Text style={[styles.heroTitle, { color: colors.primary }]}>Pets</Text>
-          <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
-            Add your pets to start tracking their health, activities, and care reminders. Tap the + button to add your first companion.
-          </Text>
-        </View>
-
-        {/* Species quick-add hints */}
-        <Text style={[styles.sectionLabel, { color: colors.textTertiary }]}>
-          WHAT KINDS OF PETS CAN I TRACK?
-        </Text>
-        <View style={styles.speciesGrid}>
-          {(['Dog', 'Cat', 'Bird', 'Rabbit', 'Hamster', 'Fish', 'Reptile', 'Other'] as const).map((s) => (
-            <View
-              key={s}
-              style={[styles.speciesChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            >
-              <Ionicons name="paw-outline" size={16} color={colors.primary} />
-              <Text style={[styles.speciesLabel, { color: colors.textSecondary }]}>{s}</Text>
+      {pets.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <View style={[styles.emptyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.emptyIconCircle, { backgroundColor: colors.primaryContainer }]}>
+              <Ionicons name="paw" size={48} color={colors.primary} />
             </View>
-          ))}
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No pets yet</Text>
+            <Text style={[styles.emptyBody, { color: colors.textTertiary }]}>
+              Add your first pet to start tracking their health, activities, and care reminders.
+            </Text>
+            <TouchableOpacity
+              style={[styles.emptyCta, { backgroundColor: colors.primary }]}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('PetAdd')}
+            >
+              <Ionicons name="add-circle-outline" size={20} color="#fff" />
+              <Text style={styles.emptyCtaText}>Add Your First Pet</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+      ) : (
+        <FlatList
+          data={pets}
+          keyExtractor={(item) => item.id}
+          renderItem={renderCard}
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
 
-        <View style={[styles.emptyState, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Ionicons name="paw-outline" size={40} color={colors.textDisabled} />
-          <Text style={[styles.emptyTitle, { color: colors.textSecondary }]}>No pets yet</Text>
-          <Text style={[styles.emptyBody, { color: colors.textTertiary }]}>
-            Your pets will appear here after you add them. Each pet gets their own profile, health timeline, and activity log.
-          </Text>
-        </View>
-      </ScrollView>
+      {/* FAB — shown only when pets exist (empty state has its own CTA) */}
+      {pets.length > 0 && (
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: colors.primary }, Shadow.md]}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('PetAdd')}
+        >
+          <Ionicons name="add" size={28} color="#fff" />
+        </TouchableOpacity>
+      )}
     </SafeAreaView>
   );
 }
@@ -82,40 +111,40 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold },
-  addBtn: {
+  headerAddBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scroll: {
+  list: {
     padding: Layout.screenPaddingHorizontal,
-    paddingBottom: Spacing[10],
-    gap: Spacing[4],
-  },
-  heroCard: {
-    borderRadius: Layout.cardBorderRadius,
-    borderWidth: 1,
-    padding: Spacing[6],
-    alignItems: 'center',
+    paddingBottom: Spacing[10] + 60, // extra room for FAB
     gap: Spacing[3],
   },
-  heroTitle: { fontSize: FontSize['2xl'], fontWeight: FontWeight.bold },
-  heroSubtitle: { fontSize: FontSize.sm, textAlign: 'center', lineHeight: 20 },
-  sectionLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, letterSpacing: 0.8 },
-  speciesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing[2] },
-  speciesChip: {
+
+  // ── Pet card ───────────────────────────────────────────────────────────────
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing[1],
-    paddingHorizontal: Spacing[3],
-    paddingVertical: Spacing[1.5],
-    borderRadius: 20,
+    borderRadius: Layout.cardBorderRadius,
     borderWidth: 1,
+    padding: Spacing[3],
+    gap: Spacing[3],
   },
-  speciesLabel: { fontSize: FontSize.sm },
-  emptyState: {
+  cardInfo: { flex: 1, gap: 2 },
+  cardName: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
+  cardBreed: { fontSize: FontSize.sm },
+  cardAge: { fontSize: FontSize.xs },
+
+  // ── Empty state ────────────────────────────────────────────────────────────
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Layout.screenPaddingHorizontal,
+  },
+  emptyCard: {
     borderRadius: Layout.cardBorderRadius,
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -123,6 +152,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing[3],
   },
-  emptyTitle: { fontSize: FontSize.base, fontWeight: FontWeight.semibold },
+  emptyIconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
   emptyBody: { fontSize: FontSize.sm, textAlign: 'center', lineHeight: 20 },
+  emptyCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing[2],
+    height: 48,
+    paddingHorizontal: Spacing[5],
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing[2],
+  },
+  emptyCtaText: { fontSize: FontSize.base, fontWeight: FontWeight.bold, color: '#fff' },
+
+  // ── FAB ────────────────────────────────────────────────────────────────────
+  fab: {
+    position: 'absolute',
+    right: Layout.screenPaddingHorizontal,
+    bottom: Spacing[6],
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

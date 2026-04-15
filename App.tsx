@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { initDatabase } from './src/db/database';
+import { useDatabase } from './src/hooks/useDatabase';
 import { LightColors, DarkColors } from './src/constants/colors';
 
 export default function App() {
@@ -49,9 +50,15 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <AppNavigator />
+      <AppMain />
     </SafeAreaProvider>
   );
+}
+
+/** Loads pets from SQLite into Zustand, then renders the navigator. */
+function AppMain() {
+  useDatabase();
+  return <AppNavigator />;
 }
 
 const styles = StyleSheet.create({

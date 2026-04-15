@@ -27,7 +27,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PawTrack needs access to your photos to set pet profile pictures.",
+          "cameraPermission": "PawTrack needs access to your camera to take pet photos."
+        }
+      ]
     ]
   }
 }
